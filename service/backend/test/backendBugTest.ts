@@ -403,3 +403,172 @@ describe("BUGTEST-02 C/D — backend HTTP, leak sweep, custody", function () {
     expect(logger.entries.join("\n")).to.not.include(loaded);
   });
 });
+
+// ---------------------------------------------------------------------------
+// E. Demo self-heal — the shared demo player must never stay stranded.
+//
+// Live Sepolia evidence (HOSTING-RAILWAY-01): all demo visitors share ONE
+// on-chain player (the house/demo address) and the contract's B3 guard
+// refuses a new start while that player's previous round is
+// non-terminal. The warmup bootstrap round was once left Active (its
+// abort failure was silently swallowed) and blocked every demo start.
+// The fix is backend-side cleanup through the contract's own paths.
+// ---------------------------------------------------------------------------
+
+describe("BUGTEST-02 E — demo self-heal (shared demo player)", function () {
+  this.timeout(900000);
+  let contract: CipherMate;
+  let adapter: HardhatChainAdapter;
+  let backend: BotBackend;
+  let base: string;
+
+  async function call(method: string, p: string, json?: unknown) {
+    const res = await fetch(base + p, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: json !== undefined ? JSON.stringify(json) : undefined,
+    });
+    const text = await res.text();
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      /* leave null */
+    }
+    return { status: res.status, json: parsed };
+  }
+
+  before(async function () {
+    contract = await freshContract();
+    adapter = new HardhatChainAdapter(contract, signers.house);
+    backend = new BotBackend({
+      adapter,
+      adminToken: TOKEN,
+      logger: createLogger(),
+      demoMode: true,
+      demoPlayer: signers.house.address, // production shape: demo player == house
+      demoRateLimitPerMin: 60,
+    });
+    const port = await backend.start(0);
+    base = `http://127.0.0.1:${port}`;
+  });
+
+  after(async function () {
+    await backend.stop();
+  });
+
+  it("ensurePlayerFree: no rounds -> none; Active -> recorded abort; terminal -> none", async function () {
+    const none = await adapter.ensurePlayerFree(signers.player.address);
+    expect(none.action).to.eq("none");
+    expect(none.cleanedRoundId).to.eq(0);
+
+    await (await contract.connect(signers.house).startRound(signers.player.address, 1)).wait();
+    const id = Number(await contract.roundCount());
+    expect(Number(await contract.phaseOf(id))).to.eq(1); // Active
+
+    const cleaned = await adapter.ensurePlayerFree(signers.player.address);
+    expect(cleaned.action).to.eq("aborted");
+    expect(cleaned.cleanedRoundId).to.eq(id);
+    expect(cleaned.txHash).to.match(/^0x[0-9a-fA-F]{64}$/);
+    expect(Number(await contract.phaseOf(id))).to.eq(4); // Aborted — recorded on-chain
+
+    const again = await adapter.ensurePlayerFree(signers.player.address);
+    expect(again.action).to.eq("none");
+    expect(again.cleanedRoundId).to.eq(id);
+  });
+
+  it("ensurePlayerFree: Ended -> completed through the public reveal path", async function () {
+    await (await contract.connect(signers.house).startRound(signers.player2.address, 1)).wait();
+    const id = Number(await contract.roundCount());
+    await (await contract.connect(signers.house).endRound(id)).wait();
+    expect(Number(await contract.phaseOf(id))).to.eq(2); // Ended
+
+    const cleaned = await adapter.ensurePlayerFree(signers.player2.address);
+    expect(cleaned.action).to.eq("revealed");
+    expect(cleaned.cleanedRoundId).to.eq(id);
+    expect(cleaned.txHash).to.match(/^0x[0-9a-fA-F]{64}$/);
+    expect(Number(await contract.phaseOf(id))).to.eq(3); // Revealed
+  });
+
+  it("[BUG] HTTP demo: a stranded ACTIVE demo round does not block the next demo start", async function () {
+    const a = await call("POST", "/demo/rounds", { puzzleId: 1 });
+    expect(a.status).to.eq(201);
+    const idA = a.json.roundId;
+    // Visitor A walks away mid-round (no end, no reveal). Visitor B:
+    const b = await call("POST", "/demo/rounds", { puzzleId: 2 });
+    expect(b.status).to.eq(201); // would be 409 without the self-heal
+    expect(b.json.roundId).to.not.eq(idA);
+    expect(Number(await contract.phaseOf(idA))).to.eq(4); // A was abort-closed on-chain
+  });
+
+  it("[BUG] HTTP demo: an ENDED-but-unrevealed demo round does not block the next demo start", async function () {
+    const list = await call("GET", "/health");
+    expect(list.status).to.eq(200);
+    // Current demo round = the one started in the previous test. End it
+    // through the demo route, then DON'T reveal — the next start must
+    // complete its reveal via preclean.
+    const cur = Number(await contract.currentRoundOf(signers.house.address));
+    const end = await call("POST", `/demo/rounds/${cur}/end`);
+    expect(end.status).to.eq(200);
+    expect(Number(await contract.phaseOf(cur))).to.eq(2); // Ended
+
+    const next = await call("POST", "/demo/rounds", { puzzleId: 3 });
+    expect(next.status).to.eq(201);
+    expect(Number(await contract.phaseOf(cur))).to.eq(3); // Revealed by preclean
+
+    // The revealed round still serves its reveal from the API:
+    const rv = await call("GET", `/rounds/${cur}/reveal`);
+    expect(rv.status).to.eq(200);
+    expect(rv.json.profile.tier).to.be.a("string");
+
+    // Leave the demo player free for whatever runs next:
+    const endLast = await call("POST", `/demo/rounds/${next.json.roundId}/end`);
+    expect(endLast.status).to.eq(200);
+    const rvLast = await call("GET", `/rounds/${next.json.roundId}/reveal`);
+    expect(rvLast.status).to.eq(200);
+  });
+
+  it("[BUG] warmup abort failure: retried once, LOGGED, and a surviving failure throws (no silent catch)", async function () {
+    const events: string[] = [];
+    const collect = (event: string) => events.push(event);
+
+    class FlakyAbortAdapter extends HardhatChainAdapter {
+      failuresLeft: number;
+      constructor(c: CipherMate, failures: number) {
+        super(c, signers.house, collect);
+        this.failuresLeft = failures;
+        this.abortRetryDelayMs = 0; // keep the suite fast; production default is 2000
+      }
+      protected async sendAbortTx(roundId: number): Promise<string> {
+        if (this.failuresLeft > 0) {
+          this.failuresLeft--;
+          throw new Error("injected abort failure");
+        }
+        return super.sendAbortTx(roundId);
+      }
+    }
+
+    // One transient failure -> retry succeeds, failure was logged once,
+    // and the bootstrap round really is Aborted on-chain.
+    const c1 = await freshContract();
+    const flaky = new FlakyAbortAdapter(c1, 1);
+    const w = await flaky.warmupDecrypt();
+    expect(w.roundId).to.be.gte(1);
+    expect(Number(await c1.phaseOf(w.roundId))).to.eq(4);
+    expect(events.filter((e) => e === "warmup_abort_failed")).to.have.lengthOf(1);
+
+    // Persistent failure -> warmupDecrypt THROWS after exactly one
+    // retry, and both failures were logged (nothing swallowed).
+    events.length = 0;
+    const c2 = await freshContract();
+    const doomed = new FlakyAbortAdapter(c2, 99);
+    let threw = false;
+    try {
+      await doomed.warmupDecrypt();
+    } catch {
+      threw = true;
+    }
+    expect(threw).to.eq(true);
+    expect(events.filter((e) => e === "warmup_abort_failed")).to.have.lengthOf(2);
+  });
+});

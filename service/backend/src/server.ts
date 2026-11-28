@@ -308,6 +308,25 @@ export class BotBackend {
     if (this.demoRateLimited(ip)) return this.send(res, 429, { error: "rate limited" });
     const b = await this.body(req);
     const puzzleId = Number(b?.puzzleId);
+    // SELF-HEAL: every demo visitor shares ONE on-chain player (the demo
+    // player), and the contract's B3 guard refuses a new start while
+    // that player's previous round is non-terminal. A visitor who closed
+    // the tab mid-round (Active) or after ending without revealing
+    // (Ended) would otherwise strand EVERY later visitor. Clean the
+    // previous round up first, through the contract's own recorded
+    // paths (abort / public reveal) — never by weakening the guard.
+    try {
+      const clean = await this.adapter.ensurePlayerFree(this.demoPlayer);
+      if (clean.action !== "none") {
+        this.logger.log("demo_preclean", { roundId: clean.cleanedRoundId, action: clean.action });
+        const stale = this.rounds.get(clean.cleanedRoundId);
+        if (stale && !stale.ended) stale.ended = true;
+      }
+    } catch {
+      this.logger.log("demo_preclean_failed", { player: this.demoPlayer });
+      // Fall through: createRound surfaces the contract's refusal as a
+      // generic 409 if the player is genuinely still blocked.
+    }
     const out = await this.createRound(this.demoPlayer, puzzleId, true);
     return this.send(res, out.status, out.body);
   }

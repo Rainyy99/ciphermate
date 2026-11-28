@@ -14,6 +14,19 @@ export interface ProfileHandles {
   tierRoll: number;
 }
 
+/**
+ * Result of ensurePlayerFree(): what had to be done to make the player's
+ * previous on-chain round terminal so a new startRound will be accepted.
+ * `txHash` is the abort tx (action "aborted") or the finalizeReveal tx
+ * (action "revealed") — the cleanup is a public on-chain record, exactly
+ * like the warmup abort.
+ */
+export interface PlayerCleanup {
+  cleanedRoundId: number;
+  action: "none" | "aborted" | "revealed";
+  txHash?: string;
+}
+
 export interface ChainAdapter {
   /** Initialise the relayer/FHEVM client API (idempotent). */
   init(): Promise<void>;
@@ -31,6 +44,19 @@ export interface ChainAdapter {
   warmupDecrypt(): Promise<{ decryptMs: number; roundId: number }>;
   /** Start a round on-chain for (player, puzzleId). Returns roundId. */
   startRound(player: string, puzzleId: number): Promise<number>;
+  /** Abort an Active round (recorded on-chain). Returns the tx hash. */
+  abortRound(roundId: number): Promise<string>;
+  /**
+   * Make sure `player`'s previous on-chain round is terminal, so the
+   * contract's B3 guard will accept a new startRound. Uses ONLY the
+   * contract's own paths: an Active previous round is closed with a
+   * recorded abortRound; an Ended one is completed through the public
+   * reveal path (publicDecrypt + finalizeReveal). None/Revealed/Aborted
+   * need nothing. This exists because ALL demo visitors share one
+   * on-chain player (the house/demo address): one visitor stranding a
+   * round mid-flight would otherwise block every later demo start.
+   */
+  ensurePlayerFree(player: string): Promise<PlayerCleanup>;
   /** House userDecrypt of a round's (seed, tierRoll). House-only by ACL. */
   decryptProfile(roundId: number): Promise<ProfileHandles>;
   /** End an Active round (house game flow) -> phase Ended. */
@@ -75,6 +101,9 @@ export class HardhatChainAdapter implements ChainAdapter {
   private house: HardhatEthersSigner;
   private warmupRoundId: number | null = null;
   private txHashes = new Map<number, { start?: string; end?: string; finalize?: string; abort?: string }>();
+  private onEvent: (event: string, meta?: Record<string, string | number>) => void;
+  /** Delay before the single warmup-abort retry. Public as a test knob. */
+  abortRetryDelayMs = 2000;
 
   private recordTx(roundId: number, kind: "start" | "end" | "finalize" | "abort", hash: string) {
     const rec = this.txHashes.get(roundId) ?? {};
@@ -82,9 +111,27 @@ export class HardhatChainAdapter implements ChainAdapter {
     this.txHashes.set(roundId, rec);
   }
 
-  constructor(contract: CipherMate, house: HardhatEthersSigner) {
+  /** Event log — event codes + non-secret metadata only (same rule as
+   *  the server logger: round ids and attempt counts, never key or
+   *  profile material). */
+  private logEvent(event: string, meta?: Record<string, string | number>) {
+    this.onEvent(event, meta);
+  }
+
+  constructor(
+    contract: CipherMate,
+    house: HardhatEthersSigner,
+    onEvent?: (event: string, meta?: Record<string, string | number>) => void,
+  ) {
     this.contract = contract;
     this.house = house;
+    this.onEvent =
+      onEvent ??
+      ((event, meta) => {
+        const suffix = meta ? " " + Object.entries(meta).map(([k, v]) => `${k}=${v}`).join(" ") : "";
+        // eslint-disable-next-line no-console
+        console.log(`[ciphermate] ${event}${suffix}`);
+      });
   }
 
   async init(): Promise<void> {
@@ -116,15 +163,80 @@ export class HardhatChainAdapter implements ChainAdapter {
     const t0 = Date.now();
     await this.decryptProfile(this.warmupRoundId);
     const decryptMs = Date.now() - t0;
-    // Close the bootstrap round via a RECORDED abort (public trace).
-    try {
-      const abortTx = await this.contract.connect(this.house).abortRound(this.warmupRoundId);
-      await abortTx.wait();
-      this.recordTx(this.warmupRoundId, "abort", abortTx.hash);
-    } catch {
-      /* already terminal — warmup is idempotent */
-    }
+    // Close the bootstrap round so the house (= the demo player) is free
+    // for the first real start. A stranded Active bootstrap round would
+    // trip the contract's B3 guard for EVERY later demo start.
+    await this.closeWarmupRound(this.warmupRoundId);
     return { decryptMs, roundId: this.warmupRoundId };
+  }
+
+  /**
+   * Close the warmup bootstrap round. Already-terminal is fine (warmup
+   * stays idempotent). An Active round is closed via a RECORDED abort;
+   * if the abort fails it is retried ONCE after a short delay, and every
+   * failure is LOGGED — the old silent catch{} here is what stranded the
+   * live demo on Sepolia (bootstrap round left Active, all demo starts
+   * refused). A failure that survives the retry is thrown, so the
+   * caller (server start) reports the session as not warm instead of
+   * pretending everything is fine. (Partially closes BUG-03-D for this
+   * path: failures on the warmup-abort path are no longer silent.)
+   */
+  private async closeWarmupRound(roundId: number): Promise<void> {
+    const phase = Number(await this.contract.phaseOf(roundId));
+    if (phase === 0 || phase === 3 || phase === 4) return; // None/Revealed/Aborted — terminal
+    if (phase === 2) {
+      // Ended: complete it through the public reveal path.
+      await this.publicReveal(roundId);
+      return;
+    }
+    // Active: recorded abort, one retry, logged failures.
+    try {
+      await this.sendAbortTx(roundId);
+    } catch {
+      this.logEvent("warmup_abort_failed", { roundId, attempt: 1 });
+      if (this.abortRetryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, this.abortRetryDelayMs));
+      }
+      try {
+        await this.sendAbortTx(roundId);
+      } catch {
+        this.logEvent("warmup_abort_failed", { roundId, attempt: 2 });
+        throw new Error(`warmup abort failed for round ${roundId} after retry`);
+      }
+    }
+  }
+
+  /** The abort transaction itself, isolated so tests can inject
+   *  failures by overriding this one method. */
+  protected async sendAbortTx(roundId: number): Promise<string> {
+    return this.abortRound(roundId);
+  }
+
+  async abortRound(roundId: number): Promise<string> {
+    const tx = await this.contract.connect(this.house).abortRound(roundId);
+    await tx.wait();
+    this.recordTx(roundId, "abort", tx.hash);
+    return tx.hash;
+  }
+
+  async ensurePlayerFree(player: string): Promise<PlayerCleanup> {
+    const current = Number(await this.contract.currentRoundOf(player));
+    if (current === 0) return { cleanedRoundId: 0, action: "none" };
+    const phase = Number(await this.contract.phaseOf(current));
+    if (phase === 1) {
+      // Active — a previous visitor (or the warmup) walked away
+      // mid-round. Close it with the contract's recorded abort.
+      const txHash = await this.abortRound(current);
+      return { cleanedRoundId: current, action: "aborted", txHash };
+    }
+    if (phase === 2) {
+      // Ended but never revealed — complete the public reveal so the
+      // round reaches its terminal Revealed phase honestly.
+      await this.publicReveal(current);
+      return { cleanedRoundId: current, action: "revealed", txHash: this.txHashes.get(current)?.finalize };
+    }
+    // None / Revealed / Aborted — already terminal.
+    return { cleanedRoundId: current, action: "none" };
   }
 
   async startRound(player: string, puzzleId: number): Promise<number> {
