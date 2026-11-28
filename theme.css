@@ -409,10 +409,48 @@ footer { font-size: 12.5px; line-height: 1.5; }
 #ec-secondary:hover:not(:disabled) { background: var(--yellow); color: var(--ink); }
 #ec-secondary:active:not(:disabled) { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--ink); }
 
+/* ============ RESPONSIVE (fix, 28 Nov 2026) =============
+   Root cause of the crushed explorer panel on phones, measured on
+   the pre-fix build (design-upgrade/responsive-fix/):
+   (1) This theme's unconditional `main` grid rule sits AFTER the
+       base styles.css in the cascade with equal specificity, so it
+       silently defeats the base's own `@media (max-width: 800px)`
+       single-column rule — the two shell columns (min 340 + min 300
+       + 26 gap = 666px) NEVER stacked and overflowed a 360px phone
+       by 322px.
+   (2) Inside the explorer panel, `.seal-zone` is a flex ROW (148px
+       seal block + the dl). The dl's `auto` dt column eats ~150px
+       of uppercase mono labels, starving the `1fr` dd column; the
+       base's `dd { word-break: break-all }` then wraps values
+       character-by-character (measured dd width: 21px at a 980px
+       viewport — phone desktop mode, where the old 800px seal rule
+       never fired — 53px at 1024px, vs 109px at 1280px).
+   Fix, width-based only (no device sniffing), desktop ≥1101px
+   deliberately untouched so the approved PC look is pixel-identical:
+   - ≤1100px: stack the seal ABOVE the dl — the dl gets the panel's
+     full width in the whole narrow two-column band.
+   - ≤959px: the shell itself stacks to one column (board first,
+     explorer below, both full width); below this width the second
+     column cannot stay ≥360px, the panel's safe floor. */
+@media (max-width: 1100px) {
+  .seal-zone { flex-direction: column; }
+}
+@media (max-width: 959px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 800px) {
   h1 { font-size: 40px; }
-  .seal-zone { flex-direction: column; }
+  /* The masthead row (title + stickers) is a non-wrapping flex row:
+     at phone widths the title's min-content shoves the stickers
+     clean out of the panel (measured: document 478px wide on a
+     360px viewport). Let the stickers wrap under the title. */
+  .mast-top { flex-wrap: wrap; }
   .ec-card { padding: 18px 16px 16px; }
+}
+@media (max-width: 480px) {
+  /* "CIPHERMATE" is one unbreakable Archivo Black word; at 40px it
+     is ~288px and crowds the ~274px masthead interior at 360px. */
+  h1 { font-size: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .seal-blink, .reveal > *, .ec-card, .kin-ch { animation: none; }
