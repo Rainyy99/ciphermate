@@ -1,0 +1,16 @@
+node_modules
+artifacts
+cache
+fhevmTemp
+coverage
+dist
+.secrets
+.env
+.env.*
+*.log
+.git
+render.yaml
+HOSTING-PIVOT-01.md
+Dockerfile
+.dockerignore
+railway.json
