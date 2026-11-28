@@ -1,0 +1,36 @@
+# CipherMate bot backend — Render blueprint.
+# Free plan: 512 MB RAM, spins down after ~15 min without traffic.
+# The first request after a spin-down pays: service boot + the FHE
+# decryption-session warm-up (a real on-chain bootstrap round) — see
+# README.md. PORT is injected by Render; main.ts reads it.
+services:
+  - type: web
+    name: ciphermate-backend
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run compile
+    startCommand: npx hardhat run backend/src/main.ts --network sepolia
+    healthCheckPath: /health
+    envVars:
+      # House key — set the real value in the Render dashboard only.
+      # Never commit it, never put it in this file.
+      - key: HOUSE_PRIVATE_KEY
+        sync: false
+      # Admin token for the house-signed endpoints (POST /rounds,
+      # POST /rounds/:id/end). Render generates a random value.
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      # Final CipherMate contract on Sepolia (public address).
+      - key: CIPHER_CONTRACT_ADDRESS
+        value: "0xc98BC192c0Fafaba7f567F90229A9465351eCf8c"
+      # The public frontend plays through the token-less demo routes.
+      - key: CIPHER_DEMO_MODE
+        value: "1"
+      # CORS allow-list: only this origin is echoed back.
+      - key: FRONTEND_ORIGIN
+        value: https://ciphermate-eta.vercel.app
+      # Optional: override the default public Sepolia RPC if needed.
+      - key: SEPOLIA_RPC_URL
+        sync: false
