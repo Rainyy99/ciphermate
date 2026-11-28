@@ -1,0 +1,421 @@
+/* CipherMate — NEO-BRUTALIST theme layer (FULL theme, no mixing).
+   Recipe: style-pack/neo-brutalist.md (Media87 #02), applied verbatim:
+   - Palette ONLY: yellow #FFE94A (full-bleed ground), white #FFFFFF,
+     hot pink #FF4FA3, mint #7AF0C5, black #000000 for lines/text/
+     shadows. No gradients (one exception, functional not decorative:
+     the hazard-stripe band on the seal is a repeating hard-stripe
+     pattern in palette black/yellow — stripes, not a colour blend).
+   - Type: Archivo Black for headlines (uppercase, tight tracking),
+     Space Mono for UI/labels/body. No glow, no outline, no gradient
+     text — ever.
+   - Shape: 5px black borders, 90° corners everywhere, hard offset
+     shadows (12px panels) with ZERO blur. Panels may tilt ±2° as
+     stickers; main text always straight.
+   - Motion (recipe + Musa's "a little" rule): drop-in + stamp, hard
+     cuts, button shadow 12px-class -> 0 on press. No fades, no soft
+     bounce, no parallax. See motion.js + the keyframes below.
+   Loaded AFTER base styles.css; layout + colour only, no behaviour. */
+
+/* Fonts (Archivo Black 400; Space Mono 400 + 700) are loaded from the
+   Google Fonts CDN via <link> tags in index.html — this repo copy ships
+   no local font files. (The official dist build loads the same three
+   faces from local fonts/ via @font-face.) */
+
+:root {
+  color-scheme: light;
+  --bg: #FFE94A;
+  --yellow: #FFE94A;
+  --white: #FFFFFF;
+  --pink: #FF4FA3;
+  --mint: #7AF0C5;
+  --ink: #000000;
+  --panel: #FFFFFF;
+  --line: #000000;
+  --txt: #000000;
+  --dim: #000000;
+  --acc: #FF4FA3;
+}
+
+body {
+  font-family: "Space Mono", ui-monospace, monospace;
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+/* ---------- Masthead: one big white panel slammed onto the yellow.
+   The panel itself stays straight (main text is never tilted); only
+   the small stickers tilt, per the recipe. */
+header { padding-top: 22px; }
+.masthead {
+  position: relative;
+  background: var(--white);
+  border: 5px solid var(--ink);
+  box-shadow: 12px 12px 0 var(--ink);
+  padding: 20px 22px 24px;
+}
+.mast-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+h1 {
+  font-family: "Archivo Black", sans-serif;
+  text-transform: uppercase; letter-spacing: -0.02em;
+  font-size: 62px; line-height: 0.92; margin: 0;
+}
+h1 span { background: var(--pink); padding: 0 10px; box-shadow: 6px 6px 0 var(--ink); }
+.stickers { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding-top: 6px; }
+.sticker { display: inline-block; }
+.sticker-fhe {
+  font-family: "Archivo Black", sans-serif; font-size: 17px;
+  background: var(--mint); border: 4px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 5px 10px; transform: rotate(2deg);
+}
+.sticker-star {
+  width: 40px; height: 40px; background: var(--ink);
+  clip-path: polygon(100% 50%, 78% 61%, 85% 85%, 65% 72%, 50% 100%, 35% 72%, 15% 85%, 22% 61%, 0% 50%, 22% 39%, 15% 15%, 35% 28%, 50% 0%, 65% 28%, 85% 15%, 78% 39%);
+}
+.tag { font-size: 14px; line-height: 1.55; max-width: 66ch; margin: 16px 0 0; }
+.tag em { font-style: normal; font-weight: 700; background: var(--yellow); padding: 0 4px; }
+.sticker-sub {
+  position: absolute; left: 22px; bottom: -15px;
+  font-family: "Archivo Black", sans-serif; font-size: 13px; text-transform: uppercase;
+  background: var(--ink); color: var(--yellow);
+  padding: 5px 12px; transform: rotate(-2deg);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Layout & panels: white slabs, 5px ink, 12px hard shade. */
+main { grid-template-columns: minmax(340px, 540px) minmax(300px, 1fr); gap: 26px; margin-top: 10px; }
+.panel {
+  background: var(--white);
+  border: 5px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 12px 12px 0 var(--ink);
+  padding: 16px;
+  margin-bottom: 26px;
+}
+.panel h2 {
+  font-family: "Space Mono", monospace; font-weight: 700; text-transform: uppercase;
+  font-size: 14px; letter-spacing: 0.06em;
+  margin: -16px -16px 14px; padding: 9px 14px;
+  border-bottom: 5px solid var(--ink);
+}
+.bar-black { background: var(--ink); color: var(--white); }
+.bar-pink { background: var(--pink); color: var(--ink); }
+.xp-panel { background: var(--mint); }
+.xp-panel .note { background: var(--white); border: 3px solid var(--ink); padding: 8px 10px; }
+
+/* ---------- Controls: chunky mono buttons; shadow dies on press. */
+.controls label { font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: 0.05em; }
+button, select {
+  font-family: "Space Mono", monospace; font-weight: 700; text-transform: uppercase;
+  background: var(--white); color: var(--ink);
+  border: 4px solid var(--ink); border-radius: 0; font-size: 12.5px;
+  box-shadow: 5px 5px 0 var(--ink);
+  transition: transform 0.07s ease, box-shadow 0.07s ease, background 0.1s ease;
+}
+/* Scoped to NON-square buttons: board squares are <button class="sq">
+   too — a hover/press treatment there would fight the board's own
+   .sel/.target language (lesson carried from the mixed theme). */
+button:not(.sq):hover:not(:disabled) { background: var(--ink); color: var(--white); }
+button:not(.sq):active:not(:disabled) { transform: translate(5px, 5px); box-shadow: 0 0 0 var(--ink); }
+button:disabled { opacity: 0.35; box-shadow: none; }
+#btn-start { background: var(--pink); }
+#btn-start:hover:not(:disabled) { background: var(--ink); }
+#btn-reveal { background: var(--yellow); }
+#btn-reveal:hover:not(:disabled) { background: var(--ink); }
+
+.goal { font-size: 13.5px; line-height: 1.5; margin: 12px 0 0; }
+
+/* ---------- Board: WOOD squares (Musa's reference, 28 Nov 2026 —
+   his own chess app's "Corak > Kayu" screen) inside the theme's 5px
+   ink frame, with the black claim-bar on top ("BOARD: PUBLIC /
+   MOVES: PUBLIC / BOT: SEALED" — the honest boundary, stated in the
+   theme's own voice). The wood is a deliberate, Musa-directed
+   exception to the strict palette, and it stays INSIDE the board:
+   measured from his screenshot, light squares #C5A46D, dark squares
+   #7E5633. The grain is ONE continuous texture laid on the board
+   itself (an SVG feTurbulence streak layer + a fine repeating
+   vertical line layer); the squares are translucent tints over it,
+   so the grain runs unbroken across all 64 squares — no per-square
+   texture variation, no shadow line mid-square, squares read
+   perfectly even. Grain direction is VERTICAL, as in the reference.
+   The 5px frame is a plain border: it sits OUTSIDE the grid, and
+   the grid's content box divides by 8 (verified by pixel scan of
+   the final render — see design-upgrade NOTES). */
+.board-frame { margin-top: 12px; }
+.board-stage { position: relative; }
+.board-cap {
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  background: var(--ink); color: var(--white);
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 6px 10px;
+}
+.board-cap span:last-child { color: var(--yellow); }
+.board {
+  border: 5px solid var(--ink); border-radius: 0; margin-top: 0;
+  /* The base grid sets only columns (repeat(8,1fr)); its rows are
+     auto, i.e. sized by content — at this theme's 66px glyph size a
+     row holding a piece swells to ±102px while an empty row sits at
+     ±36px (measured on the render: [103,36,103,36,36,36,37,102]).
+     Columns were always equal; rows were not. Force the row axis
+     to the same 1fr grid so all 64 squares are exactly equal in
+     both dimensions, frame outside the grid (pixel-verified, see
+     design-upgrade NOTES). */
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  background-color: #AE8A56;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5 0.045' numOctaves='1' seed='8'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.23 0 0 0 0 0.13 0 0 0 0 0.04 0.8 0 0 0 -0.38'/%3E%3C/filter%3E%3Crect width='800' height='800' filter='url(%23w)' opacity='0.6'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(90deg, rgba(58, 35, 14, 0.05) 0 1px, transparent 1px 5px, rgba(255, 240, 205, 0.045) 5px 6px, transparent 6px 11px),
+    repeating-linear-gradient(90deg, rgba(58, 35, 14, 0.035) 0 2px, transparent 2px 23px);
+  background-size: 100% 100%, auto, auto;
+}
+.sq {
+  font-size: clamp(30px, 7.4vw, 66px);
+  /* Let the 1fr row tracks actually shrink to equal size: a grid
+     item's automatic minimum is its content (the 66px glyph line
+     box), which otherwise props piece rows open at 66px and
+     squeezes empty rows to 58px. min-height 0 + overflow hidden
+     cap the item at its track; the glyph ink (±50px) still fits
+     the 61px cell untouched. */
+  min-height: 0;
+  overflow: hidden;
+  /* Squares are <button>s, and the generic button rule above gives
+     every button a 5px offset hard shadow. On the old OPAQUE squares
+     the neighbours hid it; over translucent wood tints the shadow
+     leaks through as a dark strip on every square's top/left —
+     squares must carry no shadow at all. */
+  box-shadow: none;
+  /* Chess glyphs must come from a font whose filled set is
+     MONOCHROME and obeys `color`: DejaVu Sans (first in the stack)
+     renders the filled set as true silhouettes — white pieces
+     white, black pieces black. (The Noto Sans Symbols 2 build in
+     the test environment renders the same codepoints as baked
+     two-tone line art that ignores `color`, and the Space Mono
+     fallback chain picks a compact mono symbols font with smaller
+     glyphs; both were rejected from renders.) Android has no
+     DejaVu and falls through to its Noto Sans Symbols, which is
+     monochrome there. */
+  font-family: "DejaVu Sans", "Noto Sans Symbols 2", "Noto Sans Symbols2", "Segoe UI Symbol", "Noto Sans Symbols", sans-serif;
+}
+.sq.light { background: rgba(199, 165, 110, 0.78); }
+.sq.dark { background: rgba(122, 82, 48, 0.88); }
+/* PIECES in the reference app's own style (replaces the old blurred
+   halo — decided from a render test matrix, see NOTES): big filled
+   silhouettes, glyph ink ±75–80% of the square. White pieces: solid
+   white fill with a CRISP black edge built from zero-blur shadow
+   offsets (1.5px, 8 directions) — an edge, not a glow.
+   -webkit-text-stroke is deliberately NOT used: on the symbols
+   fonts available here it breaks the filled glyphs (they render
+   as two-tone line art / thin features like the queen's coronet
+   spikes get swallowed), while the shadow-offset edge on the
+   monochrome DejaVu glyphs stays clean at board size. Black
+   pieces: solid black fill with a thin light edge (zero-blur 1px
+   offsets) — on light wood the black silhouette already contrasts
+   and the glyph's own cut-outs read as the reference's white
+   detail lines; on dark wood the light edge is the separation
+   (without it the knight and pawn silhouettes merge into the
+   dark square). All four combinations stay readable. */
+.sq.pw {
+  color: #FFFFFF;
+  text-shadow:
+    1.5px 0 0 #000000, -1.5px 0 0 #000000, 0 1.5px 0 #000000, 0 -1.5px 0 #000000,
+    1.5px 1.5px 0 #000000, -1.5px 1.5px 0 #000000, 1.5px -1.5px 0 #000000, -1.5px -1.5px 0 #000000;
+}
+.sq.pb {
+  color: #060606;
+  text-shadow:
+    1px 0 0 rgba(255, 255, 255, 0.85), -1px 0 0 rgba(255, 255, 255, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.85), 0 -1px 0 rgba(255, 255, 255, 0.85),
+    1px 1px 0 rgba(255, 255, 255, 0.55), -1px 1px 0 rgba(255, 255, 255, 0.55),
+    1px -1px 0 rgba(255, 255, 255, 0.55), -1px -1px 0 rgba(255, 255, 255, 0.55);
+}
+.sq.sel { outline: 5px solid var(--ink); outline-offset: -5px; }
+.sq.target { box-shadow: inset 0 0 0 6px var(--mint); }
+.board-legend {
+  display: flex; gap: 18px; margin-top: 10px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.board-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg { display: inline-block; width: 12px; height: 12px; border: 3px solid var(--ink); }
+.lg-pink { background: var(--pink); }
+.lg-white { background: var(--white); }
+.lg-mint { background: var(--mint); }
+
+.status { font-weight: 700; line-height: 1.5; min-height: 2.6em; font-size: 13.5px; }
+
+/* ---------- THE SEAL, in this theme's own language (NOT borrowed):
+   a black security block with a hazard-stripe band — warning tape
+   over a locked door. The word SEALED is Archivo Black in yellow;
+   a small square blink (hard steps, no soft fade — brutalist pulse)
+   is the one quiet ambient cue. At reveal the block flips to yellow,
+   the word turns black, the hazard band stops reading as a lock, and
+   a white REVEALED stamp slams across it. */
+.seal-zone { display: flex; gap: 18px; align-items: flex-start; }
+.seal-block {
+  position: relative; flex: 0 0 auto; width: 148px;
+  background: var(--ink); color: var(--yellow);
+  border: 5px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  padding: 0 0 12px;
+  text-align: center;
+}
+.seal-hazard {
+  height: 16px;
+  background: repeating-linear-gradient(45deg, var(--yellow) 0 12px, var(--ink) 12px 24px);
+  border-bottom: 4px solid var(--ink);
+}
+.seal-word {
+  font-family: "Archivo Black", sans-serif; text-transform: uppercase;
+  font-size: 24px; letter-spacing: 0.01em; line-height: 1;
+  padding: 14px 6px 4px;
+}
+.seal-cap {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--white); padding: 0 8px;
+}
+.seal-blink {
+  width: 11px; height: 11px; background: var(--pink);
+  margin: 10px auto 0;
+  animation: sealBlink 1.8s steps(1, end) infinite;
+}
+@keyframes sealBlink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0.15; } }
+.seal-stamp {
+  position: absolute; left: 50%; top: 54%;
+  background: var(--white); color: var(--ink);
+  border: 4px solid var(--ink);
+  padding: 3px 9px;
+  font-family: "Archivo Black", sans-serif; font-size: 14px; text-transform: uppercase;
+  opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(2.2);
+  pointer-events: none; white-space: nowrap;
+}
+body.revealed .seal-block { background: var(--yellow); color: var(--ink); }
+body.revealed .seal-cap { color: var(--ink); }
+body.revealed .seal-blink { animation: none; background: var(--ink); }
+body.revealed .seal-stamp { animation: stampIn 0.4s cubic-bezier(.19, 1, .22, 1) 0.1s forwards; }
+@keyframes stampIn { to { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); } }
+
+dl { grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12.5px; flex: 1; margin: 0; }
+dt { font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; padding-top: 2px; }
+dd { font-weight: 400; }
+dd.big-num { font-family: "Archivo Black", sans-serif; font-size: 32px; line-height: 1; }
+a { color: var(--ink); font-weight: 700; text-decoration-thickness: 2px; }
+.txs a { background: var(--white); border: 3px solid var(--ink); padding: 3px 8px; margin-top: 6px; box-shadow: 4px 4px 0 var(--ink); }
+.note { font-size: 12.5px; line-height: 1.5; }
+
+/* ---------- Reveal: the peak. White slab, black header energy via
+   the headline itself; verdicts ride palette chips (mint = verified,
+   pink = rejected). Lines drop in hard, staggered — no fades. */
+.reveal:empty { display: none; }
+.reveal {
+  background: var(--white);
+  border: 5px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--ink);
+  padding: 14px 16px;
+  margin-top: 16px;
+}
+.reveal.flash { outline: 5px solid var(--pink); outline-offset: 4px; }
+.reveal > * { animation: revealDrop 0.32s cubic-bezier(.19, 1, .22, 1) both; }
+.reveal > *:nth-child(2) { animation-delay: 0.1s; }
+.reveal > *:nth-child(3) { animation-delay: 0.2s; }
+@keyframes revealDrop {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.reveal h3 { font-family: "Archivo Black", sans-serif; margin: 0 0 8px; font-size: 25px; text-transform: uppercase; letter-spacing: -0.01em; line-height: 1.05; }
+.reveal p { margin: 5px 0; font-size: 13.5px; line-height: 1.5; }
+.reveal .ok { background: var(--mint); font-weight: 700; padding: 1px 6px; }
+.reveal .bad { background: var(--pink); font-weight: 700; padding: 1px 6px; }
+
+/* ---------- Turn log: hard rules, square black bullets. */
+.log li {
+  border-bottom: 3px solid var(--ink);
+  font-size: 13px; line-height: 1.45;
+  padding: 7px 0 7px 24px; position: relative;
+}
+.log li::before {
+  content: ""; position: absolute; left: 0; top: 10px; width: 11px; height: 11px;
+  background: var(--ink);
+}
+.log li:nth-child(3n+2)::before { background: var(--pink); }
+.log li:nth-child(3n)::before { background: var(--mint); }
+
+footer { font-size: 12.5px; line-height: 1.5; }
+
+/* ============ END-OF-ROUND CARD (standing layout rule) =============
+   Centred overlay on the board area, shown by motion.js when the
+   base app ends a round. Recipe-pure: white slab, 5px ink border,
+   12px hard shadow, drop-in + stamp entrance; headline letters slam
+   (see .kin-ch in motion.js output); scrim is the theme's own yellow
+   at 55% with a black halftone dot grid — the board stays visible
+   underneath as a paused fact, not a blur. */
+.end-card {
+  position: absolute; inset: 0; z-index: 30;
+  display: grid; place-items: center; padding: 16px;
+}
+.end-card[hidden] { display: none; }
+.end-card::before {
+  content: ""; position: absolute; inset: 0;
+  background-color: rgba(255, 233, 74, 0.55);
+  background-image: radial-gradient(rgba(0, 0, 0, 0.22) 1.5px, transparent 1.7px);
+  background-size: 14px 14px;
+}
+.ec-card {
+  position: relative;
+  background: var(--white);
+  border: 5px solid var(--ink);
+  box-shadow: 12px 12px 0 var(--ink);
+  padding: 22px 26px 20px;
+  text-align: center;
+  max-width: 94%;
+  animation: ecDrop 0.34s cubic-bezier(.19, 1, .22, 1) both;
+}
+@keyframes ecDrop {
+  from { transform: translateY(-22px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.ec-kicker {
+  display: inline-block;
+  background: var(--ink); color: var(--yellow);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  padding: 4px 10px;
+}
+.ec-title {
+  font-family: "Archivo Black", sans-serif;
+  margin: 14px 0 8px;
+  font-size: clamp(24px, 4.2vw, 36px);
+  text-transform: uppercase; line-height: 1.04; letter-spacing: -0.015em;
+}
+.kin-ch { display: inline-block; animation: kinSlam 0.22s cubic-bezier(.19, 1, .22, 1) both; }
+@keyframes kinSlam {
+  from { transform: scale(1.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.ec-sub { margin: 0 0 16px; font-size: 13.5px; line-height: 1.5; }
+.ec-verdict { margin: 0 0 14px; font-weight: 700; font-size: 13px; line-height: 1.5; }
+.ec-verdict.ok { background: var(--mint); padding: 6px 8px; }
+.ec-verdict.bad { background: var(--pink); padding: 6px 8px; }
+.ec-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+#ec-primary {
+  background: var(--pink); color: var(--ink);
+  font-size: 14px; padding: 12px 20px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+#ec-primary:hover:not(:disabled) { background: var(--ink); color: var(--white); }
+#ec-primary:active:not(:disabled) { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--ink); }
+#ec-secondary {
+  background: var(--white); color: var(--ink);
+  font-size: 12.5px; padding: 12px 16px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+#ec-secondary:hover:not(:disabled) { background: var(--yellow); color: var(--ink); }
+#ec-secondary:active:not(:disabled) { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--ink); }
+
+@media (max-width: 800px) {
+  h1 { font-size: 40px; }
+  .seal-zone { flex-direction: column; }
+  .ec-card { padding: 18px 16px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal-blink, .reveal > *, .ec-card, .kin-ch { animation: none; }
+  button, select { transition: none; }
+  body.revealed .seal-stamp { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+}

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CipherMate — Neo-Brutalist</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": { "chess.js": "./vendor/chess.js" } }
+</script>
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <div class="masthead">
+    <div class="mast-top">
+      <h1>Cipher<span>Mate</span></h1>
+      <div class="stickers" aria-hidden="true">
+        <span class="sticker sticker-fhe">FHE</span>
+        <span class="sticker sticker-star"></span>
+      </div>
+    </div>
+    <p class="tag">A chess endgame puzzle against a mystery bot. Its difficulty tier and
+    move-selection seed are rolled <em>encrypted on-chain</em> with Zama FHE — nobody can
+    read them during the round. After the round, the seed is revealed publicly and anyone
+    can replay the bot's moves to verify it played fair.</p>
+    <span class="sticker sticker-sub">A bot you cannot read</span>
+  </div>
+</header>
+
+<main>
+  <section class="panel board-panel">
+    <div class="controls">
+      <label>Puzzle
+        <select id="puzzle"></select>
+      </label>
+      <button id="btn-start" type="button">Start round</button>
+      <button id="btn-reveal" type="button">Close round &amp; reveal the bot</button>
+    </div>
+    <p id="goal" class="goal"></p>
+    <div class="board-frame">
+      <div class="board-stage">
+        <div class="board-cap" aria-hidden="true"><span>Board: public</span><span>Moves: public</span><span>Bot: sealed</span></div>
+        <div id="board" class="board" aria-label="chess board"></div>
+        <!-- End-of-round card (standing layout rule, all themes): a
+             centred overlay on the board area, driven by motion.js
+             purely from the base app's existing DOM state. Its buttons
+             trigger the base app's own controls (#btn-reveal /
+             #btn-start); "Verify Replay" surfaces the verdict the base
+             app already computed into #reveal. No round logic here. -->
+        <div id="end-card" class="end-card" hidden>
+          <div class="ec-card">
+            <div class="ec-kicker" id="ec-kicker">Round over</div>
+            <h3 class="ec-title" id="ec-title">CHECKMATE — YOU WIN</h3>
+            <p class="ec-sub" id="ec-sub">The bot's sealed profile is ready to be opened.</p>
+            <p class="ec-verdict" id="ec-verdict" hidden></p>
+            <div class="ec-actions">
+              <button id="ec-primary" type="button">Reveal the Bot</button>
+              <button id="ec-secondary" type="button">Start New Game</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="board-legend" aria-hidden="true">
+        <span><i class="lg lg-pink"></i>a–h files</span>
+        <span><i class="lg lg-white"></i>1–8 ranks</span>
+        <span><i class="lg lg-mint"></i>you are white</span>
+      </div>
+    </div>
+    <p id="moves-left" class="goal"></p>
+    <p id="status" class="status">Pick a puzzle and start a round. You play White.</p>
+    <div id="reveal" class="reveal"></div>
+  </section>
+
+  <aside>
+    <section class="panel xp-panel">
+      <h2 class="bar-black">What the explorer sees</h2>
+      <div class="seal-zone">
+        <div class="seal-block">
+          <div class="seal-hazard" aria-hidden="true"></div>
+          <div class="seal-word"><span class="seal-state" data-open="Open">Sealed</span></div>
+          <div class="seal-cap">Bot profile — eyes off</div>
+          <div class="seal-blink" aria-hidden="true"></div>
+          <div class="seal-stamp" aria-hidden="true">Revealed</div>
+        </div>
+        <dl>
+          <dt>Contract</dt><dd><a id="xp-contract" href="#" target="_blank" rel="noopener">—</a></dd>
+          <dt>Round</dt><dd id="xp-round" class="big-num">—</dd>
+          <dt>Phase (on-chain)</dt><dd id="xp-phase">—</dd>
+          <dt>Seed ciphertext</dt><dd id="xp-seed">—</dd>
+          <dt>Tier-roll ciphertext</dt><dd id="xp-tier">—</dd>
+          <dt>Publicly decryptable?</dt><dd id="xp-pub">—</dd>
+        </dl>
+      </div>
+      <div id="xp-txs" class="txs"></div>
+      <p class="note">The ciphertext handles above are public — the values inside them are
+      not. Only the house backend may decrypt the profile while the round is active;
+      everyone may decrypt it after the round is closed.</p>
+    </section>
+
+    <section class="panel log-panel">
+      <h2 class="bar-pink">Turn log</h2>
+      <ul id="log" class="log"></ul>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <p>CipherMate — Zama Developer Program Season 5 (Confidential Gaming). Sepolia testnet.
+  The board and moves are public; only the bot's profile is confidential — that is the game.</p>
+</footer>
+
+<script>window.CM_MOTION = { duration: 300, easing: "cubic-bezier(.19,1,.22,1)" };</script>
+<script src="motion.js"></script>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

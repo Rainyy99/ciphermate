@@ -1,0 +1,31 @@
+:root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e; --acc:#f0b72f; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+header, main, footer { max-width: 1080px; margin: 0 auto; padding: 16px; }
+h1 { margin: 8px 0 4px; }
+.tag { color: var(--dim); max-width: 70ch; }
+main { display: grid; grid-template-columns: minmax(320px, 480px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+button { background:#21262d; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:8px 12px; cursor:pointer; }
+button:hover:not(:disabled) { border-color: var(--acc); }
+button:disabled { opacity:.45; cursor:default; }
+select { background:#21262d; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:8px; }
+.board { display:grid; grid-template-columns: repeat(8, 1fr); width:100%; aspect-ratio:1; border:1px solid var(--line); border-radius:6px; overflow:hidden; margin-top:10px; }
+.sq { border:0; border-radius:0; font-size: clamp(18px, 4.5vw, 34px); line-height:1; padding:0; cursor:pointer; }
+.sq.light { background:#e8cf9f; } .sq.dark { background:#a67c44; }
+.sq.pw { color:#ffffff; text-shadow: 0 0 3px #000, 0 0 6px #000; }
+.sq.pb { color:#111111; text-shadow: 0 0 3px #fff3; }
+.sq.sel { outline: 3px solid var(--acc); outline-offset: -3px; }
+.sq.target { box-shadow: inset 0 0 0 4px rgba(240,183,47,.75); }
+.status { min-height: 2.4em; }
+.goal { color: var(--dim); }
+dl { display:grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+dt { color: var(--dim); } dd { margin:0; word-break: break-all; }
+a { color: var(--acc); }
+.txs a { display:block; margin-top:4px; }
+.note { color: var(--dim); font-size: .9em; }
+.log { list-style:none; padding:0; margin:0; } .log li { padding:4px 0; border-bottom:1px solid var(--line); }
+.reveal .ok { color:#3fb950; } .reveal .bad { color:#f85149; }
+footer { color: var(--dim); font-size:.9em; }
