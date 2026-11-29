@@ -143,7 +143,7 @@ async function startRound() {
     const puzzleId = Number(el("puzzle").value);
     const r = await api("POST", "/demo/rounds", { puzzleId });
     if (r.status !== 201) {
-      setStatus(`Could not start a round (${r.body?.error ?? r.status}). If a previous round is still open, finish or refresh after it ends.`);
+      setStatus(`Could not start a round (${r.body?.error ?? r.status}). If a previous round is still open, finish it — or it expires on its own after 10 minutes without a move.`);
       return;
     }
     round = { roundId: r.body.roundId, puzzleId: r.body.puzzleId, history: [], status: "active", ended: false };
