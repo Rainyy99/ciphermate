@@ -64,6 +64,11 @@ async function main() {
     // Demo rounds are played "by the house address" — a fixed server-side
     // demo player. No player wallet exists in the demo flow by design.
     demoPlayer: demoMode ? (process.env.CIPHER_DEMO_PLAYER ?? house.address) : undefined,
+    // Idle expiry for demo rounds, in minutes (default 10): a round with
+    // no move for that long is aborted on-chain by the sweeper.
+    demoIdleMs: process.env.CIPHER_DEMO_IDLE_MINUTES
+      ? Number(process.env.CIPHER_DEMO_IDLE_MINUTES) * 60_000
+      : undefined,
   });
   const port = await backend.start(Number(process.env.PORT ?? 8787));
   // eslint-disable-next-line no-console
